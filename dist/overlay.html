@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>톰스 트레이더 오버라이</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:rgba(15,15,35,0.92);--card:rgba(30,30,60,0.85);--accent:#00D4AA;--accent2:#7B61FF;--danger:#FF4757;--text:#E8E8F0;--text2:#9090A8;--border:rgba(255,255,255,0.08);--radius:12px}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0a0a1a;color:var(--text);overflow:hidden}
+body{position:relative}
+#fab{position:fixed;bottom:24px;right:24px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;font-size:24px;font-weight:700;cursor:pointer;box-shadow:0 4px 24px rgba(0,212,170,0.4);z-index:10000;transition:transform .2s;display:flex;align-items:center;justify-content:center}
+#fab:hover{transform:scale(1.08)}
+#fab.hidden{transform:scale(0);pointer-events:none}
+#overlay{position:fixed;bottom:90px;right:16px;width:340px;max-height:calc(100vh - 110px);background:var(--bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 12px 48px rgba(0,0,0,0.6);z-index:9999;overflow-y:auto;transform:translateY(20px) scale(0.95);opacity:0;transition:all .25s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;pointer-events:none}
+#overlay.open{transform:translateY(0) scale(1);opacity:1;pointer-events:auto}
+#overlay::-webkit-scrollbar{width:4px}
+#overlay::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:2px}
+.ov-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.ov-header h1{font-size:15px;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ov-header .badge{font-size:10px;padding:2px 8px;border-radius:10px;background:rgba(0,212,170,0.15);color:var(--accent);font-weight:600}
+.close-btn{width:28px;height:28px;border-radius:50%;border:none;background:rgba(255,255,255,0.08);color:var(--text2);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center}
+.tabs{display:flex;padding:10px 16px 6px;gap:4px;flex-shrink:0}
+.tab{flex:1;padding:8px 0;text-align:center;border-radius:8px;border:none;background:rgba(255,255,255,0.05);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer}
+.tab.active{background:rgba(0,212,170,0.12);color:var(--accent)}
+.section{display:none;padding:12px 16px;flex-shrink:0}
+.section.active{display:block}
+.search-box{display:flex;gap:8px;margin-bottom:12px}
+.search-box input{flex:1;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:var(--text);font-size:14px;outline:none}
+.search-box input:focus{border-color:var(--accent)}
+.search-box button{padding:10px 16px;border-radius:8px;border:none;background:var(--accent);color:#000;font-weight:700;font-size:13px;cursor:pointer}
+.watchlist{display:flex;flex-direction:column;gap:6px}
+.wl-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--border)}
+.wl-info{flex:1;min-width:0}
+.wl-name{font-size:13px;font-weight:700}
+.wl-code{font-size:10px;color:var(--text2)}
+.wl-price{text-align:right;margin-right:8px}
+.wl-price .price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.wl-change{font-size:10px;margin-top:2px;font-weight:600}
+.up{color:var(--accent)}.down{color:var(--danger)}.flat{color:var(--text2)}
+.wl-actions{display:flex;gap:4px;flex-shrink:0}
+.wl-actions button{width:42px;height:32px;border-radius:6px;border:none;font-size:11px;font-weight:700;cursor:pointer}
+.buy-btn{background:rgba(0,212,170,0.2);color:var(--accent)}
+.sell-btn{background:rgba(255,71,87,0.2);color:var(--danger)}
+.acc-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.acc-card h3{font-size:12px;color:var(--text2);margin-bottom:8px}
+.acc-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+.acc-row .val{font-weight:700;font-variant-numeric:tabular-nums}
+.order-panel{display:none;padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0}
+.order-panel.open{display:block}
+.order-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.order-header h3{font-size:14px;font-weight:700}
+.order-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px}
+.order-stock-info{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:8px 12px;background:var(--card);border-radius:8px}
+.order-stock-info .name{font-weight:700;font-size:13px}
+.order-stock-info .price{font-weight:700;color:var(--accent);font-size:14px;margin-left:auto}
+.order-row{margin-bottom:10px}
+.order-row label{display:block;font-size:11px;color:var(--text2);margin-bottom:4px}
+.order-row input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.06);color:var(--text);font-size:14px;outline:none}
+.order-row input:focus{border-color:var(--accent)}
+.order-type-tabs{display:flex;gap:6px;margin-bottom:12px}
+.order-type-tabs button{flex:1;padding:8px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer}
+.order-type-tabs button.active.buy{border-color:var(--accent);color:var(--accent);background:rgba(0,212,170,0.1)}
+.order-type-tabs button.active.sell{border-color:var(--danger);color:var(--danger);background:rgba(255,71,87,0.1)}
+.order-submit{width:100%;padding:14px;border-radius:10px;border:none;font-size:15px;font-weight:700;cursor:pointer}
+.order-submit.buy{background:linear-gradient(135deg,var(--accent),#00B894);color:#000}
+.order-submit.sell{background:linear-gradient(135deg,var(--danger),#FF6B6B);color:#fff}
+.holdings-list{display:flex;flex-direction:column;gap:6px}
+.hold-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--card);border-radius:8px;border:1px solid var(--border)}
+.hold-item .name{font-size:13px;font-weight:700}
+.hold-item .qty{font-size:10px;color:var(--text2)}
+.hold-item .pnl{text-align:right}
+.hold-item .pnl .amount{font-size:13px;font-weight:700}
+.hold-item .pnl .rate{font-size:10px;margin-top:2px}
+.toss-link{display:block;text-align:center;padding:12px;margin:12px 16px 16px;border-radius:10px;background:linear-gradient(135deg,rgba(0,212,170,0.1),rgba(123,97,255,0.1));border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:13px;cursor:pointer}
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-100px);padding:10px 24px;border-radius:8px;background:rgba(30,30,60,0.95);color:#fff;font-size:13px;font-weight:600;z-index:99999;transition:transform .3s;pointer-events:none;white-space:nowrap}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.success{border:1px solid var(--accent)}
+#toast.error{border:1px solid var(--danger)}
+.quick-add{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.quick-add span{font-size:10px;color:var(--text2);padding:4px 8px;background:rgba(255,255,255,0.04);border-radius:6px;cursor:pointer}
+.status-bar{display:flex;align-items:center;gap:6px;padding:6px 16px;font-size:10px;color:var(--text2);flex-shrink:0}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:99998;display:none}
+.modal-overlay.show{display:block}
+@media(max-width:380px){#overlay{width:calc(100vw - 32px);right:16px;max-height:calc(100vh - 120px)}}
+</style>
+</head>
+<body>
+<button id="fab" onclick="toggleOverlay()">&#9889;</button>
+<div id="overlay">
+  <div class="ov-header">
+    <h1>&#9889; 톰스 트레이더</h1>
+    <span class="badge" id="modeBadge">DEMO</span>
+    <button class="close-btn" onclick="toggleOverlay()">&#10005;</button>
+  </div>
+  <div class="status-bar"><span class="status-dot"></span><span id="statusText">Demo Mode · API 민연결</span></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="watchlist" onclick="switchTab('watchlist')">📊 관자자</button>
+    <button class="tab" data-tab="account" onclick="switchTab('account')">�'4b0 계정</button>
+    <button class="tab" data-tab="holdings" onclick="switchTab('holdings')">📁 부입</button>
+  </div>
+  <div class="section active" id="sec-watchlist">
+    <div class="search-box"><input type="text" id="searchInput" placeholder="종명 입력 (예: 005930, AAPL)" onkeydown="if(event.key==='Enter')searchStock()"><button onclick="searchStock()">검색</button></div>
+    <div class="watchlist" id="watchlist"></div>
+    <div class="quick-add" id="quickAdd"></div>
+  </div>
+  <div class="section" id="sec-account">
+    <div class="acc-card"><h3>계정 요약</h3>
+      <div class="acc-row"><span>가창 개조</span><span class="val" id="totalEval">₩42,580,000</span></div>
+      <div class="acc-row"><span>쉬음력</span><span class="val" style="color:var(--accent)" id="totalPnl">₩2,580,000 (+6.47%)</span></div>
+      <div class="acc-row"><span>구매가능</span><span class="val" id="buyPower">₩8,420,000</span></div>
+      <div class="acc-row"><span>계제 자산</span><span class="val" id="totalAssets">₩51,000,000</span></div>
+    </div>
+    <div class="acc-card"><h3>수명 내약</h3><div id="orderHistory"><p style="font-size:12px;color:var(--text2)">최근 수명 없습니다.</p></div></div>
+  </div>
+  <div class="section" id="sec-holdings"><div class="holdings-list" id="holdingsList"></div></div>
+  <a class="toss-link" onclick="openTossApp()">📱 톰스(Tapp)에서 거래하기 →</a>
+  <div class="order-panel" id="orderPanel">
+    <div class="order-header"><h3 id="orderTitle">매수</h3><button class="order-close" onclick="closeOrderPanel()">&#10005;</button></div>
+    <div class="order-stock-info"><span class="name" id="orderStockName">-</span><span class="price" id="orderStockPrice">-</span></div>
+    <div class="order-type-tabs"><button class="active buy" id="orderBuyTab" onclick="setOrderType('buy')">매수</button><button id="orderSellTab" onclick="setOrderType('sell')">매도</button></div>
+    <div class="order-row"><label id="qtyLabel">수량 (주)</label><input type="number" id="orderQty" min="1" value="10" placeholder="수량"></div>
+    <div class="order-row"><label>단가</label><input type="number" id="orderPrice" placeholder="단가" oninput="calcTotal()"></div>
+    <div class="acc-row" style="margin-top:8px;padding:8px 0;border-top:1px solid var(--border)"><span>예상 급애</span><span class="val" id="orderTotal" style="color:var(--accent)">₩0</span></div>
+    <button class="order-submit buy" id="orderSubmit" onclick="submitOrder()">매수하기</button>
+  </div>
+</div>
+<div class="modal-overlay" id="modalOverlay" onclick="toggleOverlay()"></div>
+<div id="toast"></div>
+<script>
+const DEMO_STOCKS={'005930':{n:'삼성전자',c:'005930',m:'KR',p:71500},'000660':{n:'SK하이닝스',c:'000660',m:'KR',p:182000},'035420':{n:'카쿠오',c:'035420',m:'KR',p:48200},'005935':{n:'LG에넌지언소령',c:'005935',m:'KR',p:412000},'323420':{n:'네이버',c:'323420',m:'KR',p:189000},'003670':{n:'LG화학',c:'003670',m:'KR',p:385000},'000100':{n:'삼성전기',c:'000100',m:'KR',p:315000},'AAPL':{n:'Apple Inc.',c:'AAPL',m:'US',p:237.50},'NVDA':{n:'NVIDIA Corp.',c:'NVDA',m:'US',p:138.20},'MSFT':{n:'Microsoft Corp.',c:'MSFT',m:'US',p:441.80},'GOOGL':{n:'Alphabet Inc.',c:'GOOGL',m:'US',p:193.40},'TSLA':{n:'Tesla Inc.',c:'TSLA',m:'US',p:436.20},'AMZN':{n:'Amazon.com Inc.',c:'AMZN',m:'US',p:227.80},'META':{n:'Meta Platforms',c:'META',m:'US',p:618.50},'AMD':{n:'AMD Inc.',c:'AMD',m:'US',p:162.30},'AMAT':{n:'Applied Materials',c:'AMAT',m:'US',p:187.60},'QQQ':{n:'Invesco QQQ',c:'QQQ',m:'US',p:522.80},'SPY':{n:'SPDR S&amp;P 500',c:'SPY',m:'US',p:612.30},'TQQQ':{n:'ProShares UltraPro QQQ',c:'TQQQ',m:'US',p:82.40}};
+const HOLDINGS=[{code:'005930',name:'삼성전자',qty:20,avg:69000,cur:0},{code:'AAPL',name:'Apple Inc.',qty:5,avg:195,cur:0},{code:'NVDA',name:'NVIDIA Corp.',qty:15,avg:120,cur:0},{code:'000660',name:'SK하이닝스',qty:5,avg:170000,cur:0},{code:'MSFT',name:'Microsoft Corp.',qty:3,avg:410,cur:0}];
+let curP={},os=null,ot='buy',oo=false;
+function initP(){const n=Date.now();Object.entries(DEMO_STOCKS).forEach(([c,s])=>{const v=s.m==='KR'?0.015:0.02;const h=hashCode(c)+n%864e7;const ch=(h%10000/10000-0.5)*2*v;curP[c]={p:Math.round(s.p*(1+ch)),ch:ch,b:s.p,h:Math.round(s.p*(1+Math.abs(ch)*.5)),l:Math.round(s.p*(1-Math.abs(ch)*.5)),v:Math.floor(Math.random()*5000000)+1e6}});HOLDINGS.forEach(h=>{if(curP[h.code])h.cur=curP[h.code].p})}
+function hashCode(s){let h=0;for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return Math.abs(h)}
+function refreshP(){Object.keys(curP).forEach(c=>{const p=curP[c];const mc=(Math.random()-.5)*.003;if(DEMO_STOCKS[c].m==='KR'){p.p=Math.round(p.p*(1+mc));p.p=Math.max(p.p,Math.round(p.b*.5))}else{p.p=+(p.p*(1+mc)).toFixed(2);p.p=Math.max(p.p,p.b*.5)}p.ch+=mc*.1});HOLDINGS.forEach(h=>{if(curP[h.code])h.cur=curP[h.code].p});renderWL();renderH();renderA()}
+function fmtPrice(pr,m){return m==='KR'?'₩'+Number(pr).toLocaleString():'$'+Number(pr).toFixed(2)}
+function fmtChg(ch){const c=ch>0?'up':ch<0?'down':'flat';const s=ch>0?'+':'';return`<span class="${c}">${s}${(ch*100).toFixed(2)}%</span>`}
+function renderWL(){const w=document.getElementById('watchlist');const qa=document.getElementById('quickAdd');const keys=Object.keys(DEMO_STOCKS);w.innerHTML=keys.map(c=>{const s=DEMO_STOCKS[c];const p=curP[c];if(!p)return'';return`<div class="wl-item"><div class="wl-info"><div class="wl-name">${s.n}</div><div class="wl-code">${s.c} ${s.m==='KR'?'한국':'미국'}</div></div><div class="wl-price"><div class="price">${fmtPrice(p.p,s.m)}</div><div class="wl-change">${fmtChg(p.ch)}</div></div><div class="wl-actions"><button class="buy-btn" onclick="openOrder('${c}','buy')">매수</button><button class="sell-btn" onclick="openOrder('${c}','sell')">매도</button></div></div>`}).join('');qa.innerHTML='<span style="width:100%;font-size:10px;color:var(--text2)">⚡ 빠른 추가</span>'+keys.filter(c=>['035420','323420','TSLA','AMZN','META','AMD'].includes(c)).map(c=>`<span onclick="openOrder('${c}','buy')">${DEMO_STOCKS[c].n}</span>`).join('')}
+function renderH(){const c=document.getElementById('holdingsList');c.innerHTML=HOLDINGS.map(h=>{const pnl=h.cur-h.avg;const rp=(pnl/h.avg*100);const pc=pnl>=0?'up':'down';const tv=h.cur*h.qty;const tp=pnl*h.qty;return`<div class="hold-item"><div><div class="name">${h.name}</div><div class="qty">${h.qty}주 · 매수가 ${fmtPrice(h.avg,DEMO_STOCKS[h.code]?.m||'KR')}</div></div><div class="pnl"><div class="amount ${pc}">${fmtPrice(tv,DEMO_STOCKS[h.code]?.m||'KR')}</div><div class="rate ${pc}">${pnl>=0?'+':''}${fmtPrice(Math.abs(tp),DEMO_STOCKS[h.code]?.m||'KR')} (${pnl>=0?'+':''}${rp.toFixed(2)}%)</div></div></div>`}).join('')}
+function renderA(){let tv=84200000;HOLDINGS.forEach(h=>{tv+=h.cur*h.qty});const iv=HOLDINGS.reduce((s,h)=>s+h.cur*h.qty,0);const ic=HOLDINGS.reduce((s,h)=>s+h.avg*h.qty,0);const pnl=iv-ic;const rp=pnl/ic*100;document.getElementById('totalEval').textContent='₩'+Math.round(iv).toLocaleString();document.getElementById('totalPnl').textContent=`${pnl>=0?'+':''}₩${Math.round(Math.abs(pnl)).toLocaleString()} (${pnl>=0?'+':''}${rp.toFixed(2)}%)`;document.getElementById('totalPnl').style.color=pnl>=0?'var(--accent)':'var(--danger)';document.getElementById('buyPower').textContent='₩8,420,000';document.getElementById('totalAssets').textContent='₩'+Math.round(tv).toLocaleString()}
+function searchStock(){const q=document.getElementById('searchInput').value.trim();if(!q)return;if(DEMO_STOCKS[q]){openOrder(q,'buy');return}const m=Object.entries(DEMO_STOCKS).find(([c,s])=>s.n.includes(q)||c.includes(q));if(m){openOrder(m[0],'buy')}else{const nc=q.toUpperCase();DEMO_STOCKS[nc]={n:nc,c:nc,m:'KR',p:Math.floor(Math.random()*100000)+1000};curP[nc]={p:DEMO_STOCKS[nc].p,ch:0,b:DEMO_STOCKS[nc].p,h:0,l:0,v:0};showToast(`"${q}" 종몥 추가현`,"success");renderWL()}}
+function openOrder(c,t){os=c;ot=t;const panel=document.getElementById('orderPanel');const s=DEMO_STOCKS[c];const p=curP[c];document.getElementById('orderTitle').textContent=t==='buy'?'매수':'매도';document.getElementById('orderStockName').textContent=`${s.n} (${s.c})`;document.getElementById('orderStockPrice').textContent=fmtPrice(p.p,s.m);document.getElementById('orderPrice').value=p.p;document.getElementById('orderQty').value=s.m==='KR'?10:5;setOrderType(t);calcTotal();panel.classList.add('open');panel.scrollIntoView({behavior:'smooth',block:'end'})}
+function closeOrderPanel(){document.getElementById('orderPanel').classList.remove('open')}
+function setOrderType(t){ot=t;document.getElementById('orderBuyTab').className=t==='buy'?'active buy':'';document.getElementById('orderSellTab').className=t==='sell'?'active sell':'';document.getElementById('orderSubmit').className=`order-submit ${t}`;document.getElementById('orderSubmit').textContent=t==='buy'?'매수하기':'매도하기';document.getElementById('qtyLabel').textContent=DEMO_STOCKS[os]?.m==='US'?'수량 (주, 분수주)':'수량 (주)'}
+function calcTotal(){const pr=parseFloat(document.getElementById('orderPrice').value)||0;const q=parseInt(document.getElementById('orderQty').value)||0;document.getElementById('orderTotal').textContent=fmtPrice(pr*q,DEMO_STOCKS[os]?.m||'KR')}
+function submitOrder(){if(!os)return;const q=parseInt(document.getElementById('orderQty').value);const pr=parseFloat(document.getElementById('orderPrice').value);if(!q||!pr||q<=0||pr<=0){showToast('수량과 단가를 입력하세요','error');return}const s=DEMO_STOCKS[os];const t=ot==='buy'?'매수':'매도';const no='O'+Date.now().toString().slice(-8);const st=Math.random()>0.1?'성독':'거정';showToast(`${t} ${s.n} ${q}주 ${fmtPrice(pr*q,s.m)} ${st}`,st==='성독'?'success':'error');const co=document.getElementById('orderHistory');if(co.querySelector('p'))co.innerHTML='';const d=document.createElement('div');d.style.cssText='padding:8px 0;border-bottom:1px solid var(--border);font-size:12px';d.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:2px"><span style="font-weight:700">${t} ${s.n}</span><span style="color:${st==='성독'?'var(--accent)':'var(--danger)'}">${st}</span></div><div style="display:flex;justify-content:space-between;color:var(--text2)"><span>${q}주 @ ${fmtPrice(pr,s.m)}</span><span>${new Date().toLocaleTimeString('ko-KR')}</span></div>`;co.prepend(d);closeOrderPanel()}
+function toggleOverlay(){oo=!oo;document.getElementById('overlay').classList.toggle('open',oo);document.getElementById('fab').classList.toggle('hidden',oo);document.getElementById('modalOverlay').classList.toggle('show',oo);if(oo)setTimeout(()=>document.getElementById('searchInput').focus(),300)}
+function switchTab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-tab="${t}"]`).classList.add('active');document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));document.getElementById(`sec-${t}`).classList.add('active')}
+function openTossApp(){window.location.href='tapp://trading';setTimeout(()=>window.open('https://toss.co.kr/trading','_blank'),1500)}
+function showToast(m,t='success'){const toast=document.getElementById('toast');toast.textContent=m;toast.className=`show ${t}`;setTimeout(()=>toast.className='',3000)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(oo)toggleOverlay();if(document.getElementById('orderPanel').classList.contains('open'))closeOrderPanel()}if(e.key==='/'&&!document.getElementById('searchInput').matches(':focus')){e.preventDefault();if(!oo)toggleOverlay();else document.getElementById('searchInput').focus()}});
+initP();renderWL();renderH();renderA();setInterval(refreshP,3000);
+console.log('%c⚡ 톰스 트레이더 오버라이 v1.0','font-size:16px;font-weight:bold;color:#00D4AA');
+</script></body></html>
